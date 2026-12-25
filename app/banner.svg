@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 210">
+<defs>
+ <linearGradient id="panel" x2=".8" y2=".9"><stop stop-color="#8bcaff"/><stop offset=".39" stop-color="#5396ff"/><stop offset="1" stop-color="#2943e3"/></linearGradient>
+ <linearGradient id="edge" x2="1" y2=".6"><stop stop-color="#9ecfff"/><stop offset=".6" stop-color="#fff"/><stop offset="1" stop-color="#8abaff"/></linearGradient>
+ <linearGradient id="glass" x2=".7" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#83b5ff" stop-opacity=".55"/></linearGradient>
+ <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".45" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity=".6"/></linearGradient>
+ <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse" patternTransform="skewY(-12)"><path d="M25 0H0V25" stroke="#608ff1" stroke-opacity=".22" fill="none"/></pattern>
+ <mask id="mask"><rect width="560" height="210" fill="url(#fade)"/></mask>
+ <filter id="shadow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="10"/></filter>
+ <path id="line" d="M15 196C186 161 159 60 336 129S520 174 602 41"/>
+</defs>
+<g mask="url(#mask)">
+<rect width="560" height="210" fill="url(#grid)"/>
+<g stroke="white" fill="none"><ellipse cx="307" cy="122" rx="248" ry="72" transform="rotate(-16 307 122)"/><ellipse cx="307" cy="122" rx="265" ry="83" transform="rotate(-16 307 122)" opacity=".5"/></g>
+<g fill="none" transform="translate(0 10)">
+<use href="#line" stroke="#87b4ff" stroke-width="41" opacity=".48"/>
+<use href="#line" stroke="white" stroke-width="35" stroke-dasharray="6 7"/>
+<use href="#line" stroke="#bfd9ff" stroke-width="25"/>
+</g></g>
+<ellipse cx="330" cy="180" rx="120" ry="12" fill="#2d5cff" opacity=".23" filter="url(#shadow)"/>
+<g transform="rotate(-12 320 110) skewX(-8)">
+<rect x="288" y="33" width="174" height="117" rx="20" fill="#78a8ff" stroke="white"/>
+<rect x="270" y="44" width="174" height="117" rx="20" fill="url(#glass)" stroke="white" stroke-width="2"/>
+<rect x="249" y="61" width="174" height="117" rx="20" fill="#234aca"/>
+<rect x="247" y="56" width="174" height="117" rx="20" fill="url(#panel)" stroke="url(#edge)" stroke-width="2"/>
+<rect x="256" y="65" width="156" height="99" rx="14" fill="none" stroke="#fff" opacity=".43"/>
+<path d="M318 96Q318 88 326 92L361 114Q366 119 360 123L326 144Q318 149 318 141Z" fill="#1542cf" opacity=".64"/>
+<path d="M316 93Q316 85 324 89L359 111Q364 115 358 119L324 140Q316 145 316 137Z" fill="white"/>
+</g>
+<g transform="translate(195 50) rotate(-14)"><rect width="59" height="31" rx="8" fill="#fff" opacity=".94"/><g fill="#5481ff"><rect x="10" y="13" width="4" height="7" rx="2"/><rect x="17" y="9" width="4" height="14" rx="2"/><rect x="24" y="5" width="4" height="22" rx="2"/><rect x="31" y="10" width="4" height="12" rx="2"/><rect x="38" y="7" width="4" height="18" rx="2"/><rect x="45" y="12" width="4" height="8" rx="2"/></g></g>
+<path fill="#fff" d="M434 111Q435 136 459 137Q436 139 434 163Q432 140 409 137Q432 135 434 111M462 100Q463 113 476 114Q463 115 462 128Q460 115 448 114Q461 113 462 100"/>
+<path d="M172 113L176 122L185 126L176 130L172 139L168 130L159 126L168 122Z" fill="#6395ff"/>
+</svg>

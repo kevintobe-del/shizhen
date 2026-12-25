@@ -1,0 +1,59 @@
+.trace-page{padding:22px 26px 26px;background:linear-gradient(140deg,#e3eeff,#f5f9ff 72%);border:1px solid #dce8ff;border-radius:18px}
+.trace-page .trace-label,.trace-page .trace-box label{color:#2667ed;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+.trace-page .trace-label{font-size:13px}
+.trace-page h1{font-size:30px;letter-spacing:1px;margin:0 0 6px}
+.trace-page .trace-intro{color:#526581;font-size:14px;line-height:1.8;margin:0 0 19px}
+.trace-page .trace-box{border:1px solid #dfe7f3;background:#ffffffed;border-radius:15px;box-shadow:0 7px 20px #4968b00c;padding:22px}
+.trace-box #trace-text{height:clamp(148px,19vh,233px);margin:11px 0 14px;line-height:1.65;padding:11px 14px;white-space:pre-wrap;resize:vertical}
+.trace-page .trace-actions,.trace-page #trace-controls,.trace-page .trace-bar,.trace-card .sub,.trace-page .trace-tasks{flex-wrap:wrap}
+.trace-page .trace-actions{margin:0 0 16px}
+.trace-page #trace-count{font-size:13px}
+.trace-page #trace-count b,.trace-page .qc{color:#225cef}
+.trace-page #trace-controls .primary{padding:0 22px;background:linear-gradient(115deg,#2456fc,#3788ff)}
+.trace-dir strong{font-size:13px;margin-right:5px}
+.trace-dir #trace-folder{margin:0;flex:1;height:38px;background:#fbfcff;color:#4f6382}
+.trace-page .trace-hint{font-size:12px;margin:10px 0 0;color:#7085a3}
+.trace-tasks{padding:19px 0 12px;margin-top:18px;border-top:1px solid #e9edf6}
+.trace-tasks button{height:30px;font-size:12px}
+.trace-card{border:1px solid #e1e8f3;border-radius:12px;background:#f9fbff;margin-top:10px;padding:13px 16px}
+.trace-card h3{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trace-card .tag{white-space:nowrap}
+.trace-card .sub{margin:5px 0;font-size:13px;color:#3469e5}
+.trace-card .sub small,.trace-card .trace-bar small,.trace-card p.trace-path{font-size:12px}
+.trace-card .source-size{background:#e4eeff;color:#2c66eb;padding:4px 9px;border-radius:6px;font-size:12px}
+.trace-card .trace-bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.trace-card .trace-bar button{font-size:12px;height:27px}
+.trace-card p.trace-error{color:#c54659;overflow-wrap:anywhere;margin:6px 0}
+.trace-card progress{width:100%;height:6px;margin-bottom:6px}
+.trace-card p.trace-path{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#7485a1;margin:6px 0 0}
+.trace-empty{border:1px dashed #d9e2f3;border-radius:12px;padding:20px;display:flex;gap:15px;align-items:center;justify-content:center;background:#f8fbff}
+.trace-empty>svg{color:#6b94ef;width:32px;height:32px;stroke-width:1.5}
+.trace-empty h3{font-size:14px;margin-bottom:3px;color:#415776}
+.trace-empty p{font-size:12px}
+dialog:has(#trace-list){width:min(830px,91vw)}
+#trace-list{overflow:auto;max-height:53vh;margin-top:12px}
+#trace-list .more{display:flex;margin:12px auto}
+nav button[data-page=trace]:not(.selected){color:#275fed;font-weight:600}
+#workspace #top #status[data-page=trace]{color:#235cf1}
+@media(max-width:1130px){.trace-page{padding:16px}.trace-page .trace-box{padding:16px}.trace-page #trace-controls button{font-size:13px;padding:0 10px}.trace-page #trace-controls{gap:6px}}
+.trace-dir{margin-top:9px}
+.trace-dir strong{min-width:56px}
+.trace-dir #trace-base{flex:1;margin:0;color:#62758e;background:#f4f7fb;height:36px}
+.trace-dir #trace-folder{color:#152c49;background:white}
+.trace-hint{overflow-wrap:anywhere}
+.tr-calc{padding:16px 18px 13px;border-radius:12px;margin-top:17px;background:#f5f8ff;border:1px solid #dfe9fb}
+.tr-calc h2{font-size:15px}
+.tr-calc .row small{font-size:12px;color:#667997}
+.tr-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:14px;align-items:end;margin:13px 0}
+.trace-page .tr-calc label{display:block;font-weight:500;color:#475977;font-size:13px}
+.tr-fields label span{position:relative;display:block;margin-top:6px}
+.tr-fields input{padding:0 28px 0 11px;color:#1b3253;font-size:14px;height:36px;width:100%;margin:0;font-variant-numeric:tabular-nums}
+.tr-fields input::-webkit-inner-spin-button{appearance:none}
+.tr-fields i{position:absolute;right:10px;top:8px;color:#7489a8;font-style:normal;pointer-events:none}
+.tr-fields button{height:36px;min-width:76px}
+.tr-answer{border-top:1px solid #e0e8f6;padding-top:11px;font-size:13px;color:#405575}
+.tr-answer b{font-size:21px;color:#245fe1;font-variant-numeric:tabular-nums}
+.tr-answer #tr-label{width:min(43%,300px);height:33px;font-size:14px;letter-spacing:.3px;margin:0;color:#255ac2}
+.tr-answer button{height:33px;font-size:13px}
+.tr-answer #tr-label::placeholder{font-size:12px}
+@media(max-width:1080px){.tr-fields{gap:7px}.tr-calc{padding:13px}.tr-fields button{min-width:56px}.tr-calc .row small{display:none}}

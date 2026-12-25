@@ -1,0 +1,7 @@
+{
+  "name": "shizhen",
+  "version": "3.9.27",
+  "productName": "拾帧",
+  "private": true,
+  "main": "main.cjs"
+}
