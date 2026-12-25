@@ -2,13 +2,17 @@
 
 拾帧把罗盘选品、公开作品下载、本地剪辑和投放测算放在一个桌面应用里。启动后直接进入 **一刀不剪**，无需注册拾帧账号。
 
+**[下载 Windows 便携包 v3.9.27](https://github.com/kevintobe-del/shizhen/releases/download/v3.9.27/Shizhen-v3.9.27-Windows.zip)**　·　[查看 Release 和校验值](https://github.com/kevintobe-del/shizhen/releases/latest)　·　[历史版本](https://github.com/kevintobe-del/shizhen/releases)
+
+登录有仓库访问权限的 GitHub 账号后即可下载。当前版本为 [**v3.9.27**](https://github.com/kevintobe-del/shizhen/releases/tag/v3.9.27)，压缩包约 329 MiB。请完整解压后再启动。
+
 [使用说明书](使用说明.md) · [罗盘入口](selection.png) · [模拟榜单](rank-preview.png) · [素材库](library.png) · [高级去重](advanced.png)
 
 ![一刀不剪的保存目录与保本 ROI 计算器](trace.png)
 
 ## 如何开始
 
-- **已有便携包**　将 `拾帧独立版-Windows.zip` 完整解压到可写目录，打开 `拾帧独立版\拾帧.exe`。保留同目录的 DLL、资源和工具，无需另装 Node.js 或 Python。
+- **使用便携包**　将 Release 中的 `Shizhen-v3.9.27-Windows.zip`（本机构建时名为 `拾帧独立版-Windows.zip`） 完整解压到可写目录，打开 `拾帧独立版\拾帧.exe`。保留同目录的 DLL、资源和工具，无需另装 Node.js 或 Python。
 - **已有完整工程包**　解压 `拾帧独立版-完整工程.zip`，从下方“构建与验证”的构建命令开始。
 - **从 GitHub 获取**　仓库使用 Git LFS 保存三个大型运行文件。请使用下面的克隆命令，网页下载的源码 ZIP 可能只包含指针文件。
 
