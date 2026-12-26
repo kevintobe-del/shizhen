@@ -133,7 +133,7 @@ function validType(r){
   const type=(r.headers.get('content-type')||'').toLowerCase()
   return type.startsWith('video/')||type.startsWith('application/octet-stream')
 }
-async function resolveSource(input,signal,send=request){
+async function resolveSource(input,signal,send=request,onCaption){
   const [link]=traceLinks(input)
   if(!link)throw Error('请粘贴有效的抖音作品链接或作品 ID')
   let id=traceID(link)
@@ -153,6 +153,8 @@ async function resolveSource(input,signal,send=request){
     }catch(e){signal.throwIfAborted();error??=e}
   }
   if(!detail)throw error
+  const caption=String(detail.desc||detail.title||'').split('#',1)[0].trim()
+  onCaption?.(id,caption)
   const {candidates,marked}=sources(detail)
   let skipped=0
   const unavailable='检测到水印标记，未找到可用的替代资源，已停止保存'
@@ -170,7 +172,7 @@ async function resolveSource(input,signal,send=request){
   const options=checked.filter(Boolean).sort((a,b)=>b.bytes-a.bytes)
   if(!options.length&&(marked||skipped))throw Error(unavailable)
   if(!options.length)throw Error('未能确认视频播放地址，请检查作品是否公开或稍后重试')
-  return {id,page,marked,skipped,title:String(detail.desc||detail.title||'抖音视频 '+id).replace(/\s+/g,' ').slice(0,140),author:String(detail.author?.nickname||'').slice(0,60),seconds:Math.round((detail.video.duration||0)/1000),options}
+  return {id,page,marked,skipped,caption,title:String(detail.desc||detail.title||'抖音视频 '+id).replace(/\s+/g,' ').slice(0,140),author:String(detail.author?.nickname||'').slice(0,60),seconds:Math.round((detail.video.duration||0)/1000),options}
 }
 function qcPolicy(meta,bytes){
   const {w,h,d,bitrate}=meta

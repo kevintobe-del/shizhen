@@ -98,6 +98,12 @@ async function suite(){
   assert(!fs.existsSync(path.join(path.dirname(first.result),'千川比例适配')))
   assert.equal(create().base,folder)
   assert.equal(create().directory,path.dirname(first.result))
+  const record={directory:jobs.directory,batchId:jobs.titleBatch.id,roi:'6.79',label:'-6.79-20%-1.1',rates:{commission:20}}
+  jobs.saveNote(record);jobs.saveNote(record)
+  assert.equal(create().notes().length,2)
+  assert.equal(create().notes()[0].name,'测试批次')
+  assert.deepEqual(create().notes()[0].titles,['测试/视频'])
+  assert.equal(create().notes()[0].label,record.label)
   const dup=await run('source',publicLink+'\nhttps://v.douyin.com/Xy12/')
   assert.equal(jobs.current.filter(x=>x.state==='重复作品').length,1)
   assert.notEqual(first.result,jobs.current.find(x=>x.result).result)

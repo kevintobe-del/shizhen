@@ -2,9 +2,9 @@
 
 拾帧把罗盘选品、公开作品下载、本地剪辑和投放测算放在一个桌面应用里。启动后直接进入 **一刀不剪**，无需注册拾帧账号。
 
-**[下载 Windows 便携包 v3.9.27](https://github.com/kevintobe-del/shizhen/releases/download/v3.9.27/Shizhen-v3.9.27-Windows.zip)**　·　[查看 Release 和校验值](https://github.com/kevintobe-del/shizhen/releases/latest)　·　[历史版本](https://github.com/kevintobe-del/shizhen/releases)
+**[下载 Windows 便携包 v1.1](https://github.com/kevintobe-del/shizhen/releases/download/v1.1/Shizhen-v1.1-Windows.zip)**　·　[查看 Release 和校验值](https://github.com/kevintobe-del/shizhen/releases/latest)　·　[历史版本](https://github.com/kevintobe-del/shizhen/releases)
 
-登录有仓库访问权限的 GitHub 账号后即可下载。当前版本为 [**v3.9.27**](https://github.com/kevintobe-del/shizhen/releases/tag/v3.9.27)，压缩包约 329 MiB。请完整解压后再启动。
+登录有仓库访问权限的 GitHub 账号后即可下载。[拾帧 v1.1](https://github.com/kevintobe-del/shizhen/releases/tag/v1.1) 新增标题提取和「一刀不剪任务记录」，支持按目录保存标题与 ROI。便携包约 329 MiB，请完整解压后再启动。
 
 [使用说明书](使用说明.md) · [罗盘入口](selection.png) · [模拟榜单](rank-preview.png) · [素材库](library.png) · [高级去重](advanced.png)
 
@@ -12,7 +12,7 @@
 
 ## 如何开始
 
-- **使用便携包**　将 Release 中的 `Shizhen-v3.9.27-Windows.zip`（本机构建时名为 `拾帧独立版-Windows.zip`） 完整解压到可写目录，打开 `拾帧独立版\拾帧.exe`。保留同目录的 DLL、资源和工具，无需另装 Node.js 或 Python。
+- **使用便携包**　将 Release 中的 `Shizhen-v1.1-Windows.zip`（本机构建时名为 `拾帧独立版-Windows.zip`） 完整解压到可写目录，打开 `拾帧独立版\拾帧.exe`。保留同目录的 DLL、资源和工具，无需另装 Node.js 或 Python。
 - **已有完整工程包**　解压 `拾帧独立版-完整工程.zip`，从下方“构建与验证”的构建命令开始。
 - **从 GitHub 获取**　仓库使用 Git LFS 保存三个大型运行文件。请使用下面的克隆命令，网页下载的源码 ZIP 可能只包含指针文件。
 
@@ -23,7 +23,8 @@
 | 从罗盘挑选作品 | 全类目选品 → 罗盘登录 → 商家 → 商品 → 商品榜单 → 短视频榜 | 复制商品编号、作品链接，或按 25 条一批送入一刀不剪 |
 | 保存一批视频 | 一刀不剪 → 浏览 → 完整目录 → 开始溯源 | 保存到选定目录下，缺少的子目录自动创建 |
 | 按千川规格导出 | 一刀不剪 → 千川比例适配下载 | 成片进入完整目录下的 `千川比例适配` 文件夹 |
-| 快速测算 | 在保存路径下填写佣金率、退款率、技术服务费率和盈利倍率 | 结果保留两位小数，可复制 `6.79-20%-1.1` 这样的字符串 |
+| 快速测算 | 在保存路径下填写佣金率、退款率、技术服务费率和盈利倍率 | 结果保留两位小数，可复制 `-6.79-20%-1.1` 这样的字符串 |
+| 保存标题与 ROI | 下载结束后点击“保存标题&ROI记录”，再打开“一刀不剪任务记录” | 以末级目录名保存，展开可逐条复制标题及 ROI 字符串 |
 | 用本机素材剪辑 | 素材仓库 → 素材混剪 → 混剪素材库 → 开始批量处理 | 视频、参数记录和任务状态 |
 | 核对商品与投放 | 选品中心 → 自选商品 → 保本 ROI → 投放计划 → 投流监控 | 本地测算与手工录入的投放趋势 |
 
@@ -57,7 +58,7 @@ py -X utf8 verify.py --pack
 | `build.py` | 将 Windows 运行时、应用源码、图标和说明书复制到 `拾帧独立版` |
 | `test.cjs` | 用本机测试服务器和合成片段验证视频提取、剪辑、转码与混剪 |
 | `trace-test.cjs` | 模拟候选切换与水印跳转，验证实际文件保存、音轨合并、千川子目录、取消和重试 |
-| `verify.py` | 检查脚本、1,359 个素材文件、20 个页面、ROI 与模拟榜单交互，并生成 `probe.json` 和截图 |
+| `verify.py` | 检查脚本、1,359 个素材文件、21 个页面、ROI 与模拟榜单交互，并生成 `probe.json` 和截图 |
 | `verify.py --pack` | 验证后在根目录生成并检查便携包和完整工程包，覆盖同名构建产物 |
 
 默认验证使用临时用户目录和模拟榜单。需要额外检查罗盘官方登录入口时，先在 PowerShell 设置 `$env:SZ_CHECK_COMPASS = '1'` 再运行验证。此检查不会登录真实商家账号。真实店铺页面、具体作品可用性和不同显卡的编码效果仍需在使用环境中确认。

@@ -17,13 +17,13 @@ function traceRoiValue(fields){
  const value=multiple*1000000/(commission*(100-fee)*(100-refund))
  if(!Number.isFinite(value))throw Error('数值超出范围，请重新输入')
  const roi=(Math.round((value+Number.EPSILON*value)*100)/100).toFixed(2)
- return {roi,label:roi+'-'+commission+'%-'+multiple}
+ return {roi,label:'-'+roi+'-'+commission+'%-'+multiple}
 }
 function traceRoiPanel(){
  const fields=[['commission','商品佣金率'],['refund','退款率'],['fee','技术服务费率'],['multiple','盈利倍率']]
  return '<section class="tr-calc"><div class="row"><h2>保本 ROI 计算器</h2><small>按商品佣金扣除技术服务费和退款后计算</small></div>'+
  '<div class="tr-fields">'+fields.map(([key,label])=>'<label>'+label+'<span><input id="tr-'+key+'" data-rate="'+key+'" type="number" step="any" min="0" placeholder="请输入" value="'+esc(traceRates[key])+'"><i>'+(key==='multiple'?'倍':'%')+'</i></span></label>').join('')+
- btn('traceCalculate','计算','primary')+'</div><div class="tr-answer row" aria-live="polite"><span>保本 ROI</span><b id="tr-value">'+(traceRoiResult?.roi||'—')+'</b><span class="spacer"></span><input readonly aria-label="可复制的 ROI 字符串" id="tr-label" placeholder="保本ROI-佣金率-盈利倍率" value="'+esc(traceRoiResult?.label||'')+'">'+btn('traceCopyROI','复制字符串','secondary','copy')+'</div></section>'
+ btn('traceCalculate','计算','primary')+'</div><div class="tr-answer row" aria-live="polite"><span>保本 ROI</span><b id="tr-value">'+(traceRoiResult?.roi||'—')+'</b><span class="spacer"></span><input readonly aria-label="可复制的 ROI 字符串" id="tr-label" placeholder="-保本ROI-佣金率-盈利倍率" value="'+esc(traceRoiResult?.label||'')+'">'+btn('traceCopyROI','复制字符串','secondary','copy')+'</div></section>'
 }
 function traceShowRoi(result){
  traceRoiResult=result
@@ -48,6 +48,41 @@ function traceFieldInput(t){
  traceRates[t.dataset.rate]=t.value
  traceShowRoi(null)
  return true
+}
+function traceTitleList(titles){
+ return titles.map((title,i)=>`<div class="tn-item row"><small>${String(i+1).padStart(2,'0')}</small><textarea aria-label="标题 ${i+1}" rows="2" readonly placeholder="首个 # 前没有标题">${esc(title)}</textarea>${title?btn('traceCopyField','复制标题','secondary','copy'):'<small>空标题</small>'}</div>`).join('')
+}
+function traceTitlePanel(){
+ const batch=traceData.titleBatch
+ if(traceData.active)return '<p class="trace-hint">本批任务结束后会更新标题。</p>'
+ const titles=batch?.items.map(x=>x.caption)||[]
+ return `<div class="row"><h2>标题</h2><small>${titles.length?'共 '+titles.length+' 条 · 只保留首个 # 前的文字':'下载结束后会在这里列出标题'}</small><span class="spacer"></span>${btn('traceSaveNotes','保存标题&amp;ROI记录','primary')}</div>
+ ${titles.length?'<div class="tn-list">'+traceTitleList(titles)+'</div>':''}`
+}
+function traceNotesPage(){
+ return heading('按保存时间排列。展开一条记录，可重新复制标题和 ROI 字符串。',go('trace','返回一刀不剪','secondary'))+'<div id="tn-history">正在读取记录…</div>'
+}
+async function loadTraceNotes(){
+ const list=await api.traceNotes()
+ const target=$('#tn-history')
+ if(!target)return
+ target.innerHTML=list.length?list.map(item=>`<details class="tn-record">
+ <summary><strong>${esc(item.name)}</strong><small>${new Date(item.time).toLocaleString('zh-CN')}　·　${item.titles.length} 条标题　·　保本 ROI ${esc(item.roi)}</small></summary>
+ <div class="tn-body"><p>${esc(item.directory)}</p>
+ <div class="tr-answer tn-item row"><span>保本 ROI</span><b>${esc(item.roi)}</b><span class="spacer"></span><input readonly aria-label="ROI 字符串" value="${esc(item.label)}">${btn('traceCopyField','复制字符串','secondary','copy')}</div>
+ <p>佣金率 ${esc(item.rates.commission)}%　退款率 ${esc(item.rates.refund)}%　技术服务费率 ${esc(item.rates.fee)}%　盈利倍率 ${esc(item.rates.multiple)}</p>
+ <h2>标题</h2>${traceTitleList(item.titles)}</div></details>`).join(''):empty('暂无记录。下载结束后，在「一刀不剪」点击「保存标题&ROI记录」。')
+}
+let savingNote=false
+async function saveTraceNote(){
+ if(savingNote)return
+ if(traceData.active||!traceData.titleBatch?.items.length)throw Error('请先完成一批视频下载并取得标题')
+ if(!traceRoiResult)traceShowRoi(traceRoiValue(traceRates))
+ savingNote=true
+ try{
+   const item=await api.traceSaveNote({...traceRoiResult,rates:{...traceRates},directory:traceDestination(),batchId:traceData.titleBatch.id})
+   show('已保存到「一刀不剪任务记录」 · '+item.name)
+ }finally{savingNote=false}
 }
 function traceCount(){
  const n=traceLinks(traceText).length
@@ -96,14 +131,16 @@ function tracePage(){
  <div class="row trace-dir"><strong>完整目录</strong><input id="trace-folder" aria-label="完整目录" placeholder="填写所选目录下的完整路径或子文件夹名，留空使用上方目录" spellcheck="false" value="${esc(traceFolder)}"></div>
  <p class="trace-hint" id="trace-qc-path"></p>
  ${traceRoiPanel()}
+ <section id="tn-panel">${traceTitlePanel()}</section>
  <div id="trace-tasks">${traceTasks()}</div></section></div>`
 }
 function traceUpdate(snapshot){
- const old=traceData.active
+ const old=traceData.active,previousBatch=traceData.titleBatch?.id
  traceData=snapshot
  status()
  if(page!=='trace')return
  if(old!==snapshot.active)$('#trace-controls').innerHTML=traceControls()
+ if(old!==snapshot.active||previousBatch!==snapshot.titleBatch?.id)$('#tn-panel').innerHTML=traceTitlePanel()
  tracePathState()
  $('#trace-records').innerHTML=icon('jobs')+'解析记录（'+traceData.total+'）'
  $('#trace-tasks').innerHTML=traceTasks()
@@ -147,7 +184,7 @@ async function chooseTraceFolder(){
  return dir
 }
 let submittingTrace=false
-async function beginTrace(mode,text=traceText,retain=false){
+async function beginTrace(mode,text=traceText,retain=false,retry=false){
  if(submittingTrace||traceData.active)return
  const urls=traceLinks(text)
  if(!urls.length)throw Error('未找到抖音作品链接，请检查输入内容')
@@ -156,7 +193,7 @@ async function beginTrace(mode,text=traceText,retain=false){
  try{
    if(modal.open)modal.close()
    if(mode!=='info'&&!traceBase&&!await chooseTraceFolder())return
-   const state=await api.traceStart({text:urls.join('\n'),mode,base:traceBase,dir:traceDestination(),retain})
+   const state=await api.traceStart({text:urls.join('\n'),mode,base:traceBase,dir:traceDestination(),retain,retry})
    if(mode!=='info'){traceFolder=state.directory;if($('#trace-folder'))$('#trace-folder').value=traceFolder}
    traceUpdate(state)
  }finally{submittingTrace=false}
@@ -178,6 +215,8 @@ async function traceAction(a,v){
    if(traceData.active){$('#trace-list').textContent='请先等待当前任务完成';return}
    ask('清空解析记录','<p>会清除本机解析历史，已保存的视频仍会保留。</p>','清空','traceForgetConfirm');return
  case 'traceForgetConfirm':modal.close();traceRecords=[];traceUpdate(await api.traceClear('history'));return
+ case 'traceSaveNotes':return saveTraceNote()
+ case 'traceCopyField':await api.copy(v);show('已复制');return
  case 'traceCalculate':traceShowRoi(traceRoiValue(traceRates));return
  case 'traceCopyROI':
    if(!traceRoiResult)traceShowRoi(traceRoiValue(traceRates))
@@ -196,10 +235,10 @@ async function traceAction(a,v){
  case 'traceStop':return api.traceStop()
  case 'traceSave':return beginTrace('source',traceUrl(row),true)
  case 'traceAdapt':return beginTrace('qc',traceUrl(row),true)
- case 'traceRetry':return beginTrace(row.mode,traceUrl(row),true)
+ case 'traceRetry':return beginTrace(row.mode,traceUrl(row),true,true)
  case 'traceResume':{
    const retry=traceData.current.filter(traceRetryable)
-   return beginTrace(retry[0].mode,retry.filter(x=>x.mode===retry[0].mode).map(traceUrl).join('\n'),true)
+   return beginTrace(retry[0].mode,retry.filter(x=>x.mode===retry[0].mode).map(traceUrl).join('\n'),true,true)
  }
  case 'traceAll':return beginTrace('source',traceData.current.filter(x=>x.state==='已解析').map(traceUrl).join('\n'),true)
  case 'traceClean':traceUpdate(await api.traceClear('done'));return

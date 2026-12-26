@@ -72,6 +72,8 @@ function register(){
     emit(row);keep()
   })
   if(traces.base&&fs.existsSync(traces.base))folders.add(traces.base)
+  handle('traceNotes',()=>traces.notes())
+  handle('traceSaveNote',opts=>traces.saveNote(opts))
   handle('traceSnapshot',()=>traces.snapshot())
   handle('traceHistory',()=>traces.records)
   handle('tracePaste',()=>clipboard.readText().slice(0,100000))
@@ -95,7 +97,7 @@ function register(){
   handle('min',()=>main.minimize())
   handle('max',()=>main.isMaximized()?main.unmaximize():main.maximize())
   handle('exit',()=>main.close())
-  handle('copy',s=>clipboard.writeText(String(s)))
+  handle('copy',s=>{if(testing)traces.copied=String(s);else clipboard.writeText(String(s))})
   handle('catalog',()=>catalog(resources,media))
   handle('collection',(op,ids=[],group='')=>{
     if(op==='add'){
@@ -223,7 +225,7 @@ async function smoke(){
       await run("document.querySelector('[data-page=home]').click()")
       await new Promise(r=>setTimeout(r,400))
       fs.writeFileSync(asset('../../../home.png'),(await main.webContents.capturePage()).resize({width:1320}).toPNG())
-      result.integration=await require('./check.cjs')(main,data)
+      result.integration=await require('./check.cjs')(main,data,traces)
       result.compass=await require('../../../rank-test.cjs')(main,compass)
     }
     result.windows=BrowserWindow.getAllWindows().length

@@ -36,7 +36,7 @@ const tools={
  fetch:['视频提取','批量保存公开视频','#e4efff','#336bfa'],erase:['视频去水印','修复指定画面区域','#ffecef','#ed5879'],
  links:['短链提取','提取抖音分享链接','#e1f8fc','#039fbe'],roi:['保本 ROI','测算推广成本上限','#e9f8ec','#1fa360']
 }
-const names={home:'工作台',compass:'全类目选品',trace:'一刀不剪',personal:'素材仓库',jobs:'任务记录',ledger:'投放计划',goods:'自选商品',shop:'选品中心',edit:'视频二创',monitor:'投流监控',library:'混剪素材库',story:'分镜复刻',...Object.fromEntries(Object.entries(tools).map(([k,v])=>[k,v[0]]))}
+const names={home:'工作台',compass:'全类目选品',trace:'一刀不剪',traceNotes:'一刀不剪任务记录',personal:'素材仓库',jobs:'任务记录',ledger:'投放计划',goods:'自选商品',shop:'选品中心',edit:'视频二创',monitor:'投流监控',library:'混剪素材库',story:'分镜复刻',...Object.fromEntries(Object.entries(tools).map(([k,v])=>[k,v[0]]))}
 let page='home',busy=false,historyRows=[],timer,output='',drafts={},shortText='',goods=JSON.parse(localStorage.goods||'[]')
 let roi=JSON.parse(localStorage.roi||'null')||{price:'',cost:'',ship:'',ins:'0',fee:'',returns:'',policy:'resell'}
 const btn=(a,text,cls='secondary',sym='',v='')=>`<button class="${cls}" data-do="${a}" data-v="${esc(v)}">${sym?icon(sym):''}${text}</button>`
@@ -147,8 +147,9 @@ function render(p=page,reset=true){
  page=p
  document.querySelectorAll('nav button,footer button').forEach(b=>b.classList.toggle('selected',b.dataset.page===page))
  $('#crumb').innerHTML=icon('home')+(p==='home'?'<b>工作台</b>':'拾帧 '+icon('next')+'<b>'+names[p]+'</b>')
- $('main').innerHTML='<div>'+({home,jobs,compass:rankPage,trace:tracePage,roi:roiPage,links:shortPage,goods:goodsPage,ledger:ledgerPage,personal:personalPage,library:libraryPage,shop:marketPage,monitor:monitorPage}[p]||mediaPage)()+'</div>'
+ $('main').innerHTML='<div>'+({home,jobs,compass:rankPage,trace:tracePage,traceNotes:traceNotesPage,roi:roiPage,links:shortPage,goods:goodsPage,ledger:ledgerPage,personal:personalPage,library:libraryPage,shop:marketPage,monitor:monitorPage}[p]||mediaPage)()+'</div>'
  if(p==='trace')tracePathState()
+ if(p==='traceNotes')loadTraceNotes().catch(e=>show(e.message))
  if(page==='roi')calc()
  if(page==='links')updateLinks()
  if(page==='erase')region()
@@ -242,7 +243,7 @@ async function act(a,v){
 }
 async function init(){
  document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon))
- $('nav').innerHTML=go('home',icon('home')+'工作台','')+go('compass',icon('compass')+'全类目选品','')+go('trace',icon('trace')+'一刀不剪','')+go('jobs',icon('jobs')+'任务记录','')+group('剪辑创作',['gold','mix','story','dedup','edit','aspect','erase'])+group('素材工具',['personal','fetch','links'])+group('电商运营',['shop','goods','roi','ledger','monitor'])
+ $('nav').innerHTML=go('home',icon('home')+'工作台','')+go('compass',icon('compass')+'全类目选品','')+go('trace',icon('trace')+'一刀不剪','')+go('traceNotes',icon('jobs')+'一刀不剪任务记录','')+go('jobs',icon('jobs')+'任务记录','')+group('剪辑创作',['gold','mix','story','dedup','edit','aspect','erase'])+group('素材工具',['personal','fetch','links'])+group('电商运营',['shop','goods','roi','ledger','monitor'])
  compassOpen=await api.compassState()
  traceData=await api.traceSnapshot()
  traceBase=traceData.base||traceData.directory
@@ -265,7 +266,7 @@ async function init(){
  document.addEventListener('click',e=>{
    const b=e.target.closest('button');if(!b)return
    if(b.dataset.page)render(b.dataset.page)
-   else act(b.dataset.do,b.dataset.v).catch(err=>show(err.message.split('Error: ').pop().slice(-280)))
+   else act(b.dataset.do,b.dataset.do==='traceCopyField'?b.closest('.tn-item').querySelector('input,textarea').value:b.dataset.v).catch(err=>show(err.message.split('Error: ').pop().slice(-280)))
  })
  $('main').addEventListener('input',e=>{
    const t=e.target

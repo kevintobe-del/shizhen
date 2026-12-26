@@ -21,9 +21,10 @@ with tempfile.TemporaryDirectory(dir=root,prefix='qa-') as tmp:
     assert Path(tmp).resolve().parent==root
     subprocess.run([out/'拾帧.exe','--test-shizhen'],check=True,timeout=100,env={**os.environ,'TMP':tmp,'TEMP':tmp},creationflags=subprocess.CREATE_NO_WINDOW)
 result=json.loads(Path('probe.json').read_text('utf8'))
-assert result['windows']==1 and result['title']=='拾帧' and len(set(result['pages']))==20
+assert result['windows']==1 and result['title']=='拾帧' and len(set(result['pages']))==21
 assert result['integration']['count']==1359 and result['integration']['dedup']=='已完成'
-assert result['integration']['quickROI']=='6.79-20%-1.1'
+assert result['integration']['savedTitles']==3
+assert result['integration']['quickROI']=='-6.79-20%-1.1'
 assert result['integration']['recognized']=='已识别 2 条链接'
 assert result['compass']['total']==100 and '全类目选品' in result['pages']
 assert '一刀不剪' in result['pages'] and '开始溯源' in result['home']

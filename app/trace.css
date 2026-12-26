@@ -57,3 +57,20 @@ nav button[data-page=trace]:not(.selected){color:#275fed;font-weight:600}
 .tr-answer button{height:33px;font-size:13px}
 .tr-answer #tr-label::placeholder{font-size:12px}
 @media(max-width:1080px){.tr-fields{gap:7px}.tr-calc{padding:13px}.tr-fields button{min-width:56px}.tr-calc .row small{display:none}}
+#tn-panel{margin-top:16px;padding:16px 18px;border:1px solid #dce7fa;border-radius:12px;background:#fafcff}
+#tn-panel>.row{flex-wrap:wrap}
+#tn-panel small,.tn-record small{font-size:12px;color:#637b9c}
+.tn-list{max-height:355px;overflow:auto;padding-right:5px}
+.tn-item{margin-top:10px}
+.tn-item textarea{flex:1;resize:vertical;margin:0;min-height:42px;height:58px;line-height:1.55;padding:7px 11px;user-select:text}
+.tn-item input{margin:0;max-width:280px}
+.tn-item button,#tn-panel button{font-size:13px;height:34px}
+.tn-record{border:1px solid #dce7fa;background:white;border-radius:12px;margin:12px 0}
+.tn-record summary{cursor:pointer;padding:18px 20px;color:#204368;overflow-wrap:anywhere}
+.tn-record summary small{float:right;margin-top:3px}
+.tn-record[open] summary{background:#edf4ff;border-radius:12px 12px 0 0}
+.tn-body{padding:14px 20px 18px}
+.tn-body p{font-size:13px;color:#617796;overflow-wrap:anywhere;margin-bottom:14px}
+.tn-body .tr-answer{margin-bottom:10px}
+nav button[data-page=traceNotes]{white-space:nowrap}
+aside>header small{font-size:13px;font-weight:500;color:#627593;letter-spacing:0}

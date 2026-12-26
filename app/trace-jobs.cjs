@@ -30,6 +30,8 @@ function prepareFolder(base,dir,mode){
 class TraceJobs{
   constructor(resources,data,emit,finished,send=request){
     this.resources=resources
+    this.notesFile=path.join(data,'trace-notes.json')
+    this.titleBatch=null
     this.disk=path.join(data,'source-records.json')
     this.emit=emit
     this.finished=finished
@@ -42,16 +44,36 @@ class TraceJobs{
     try{
       const old=JSON.parse(fs.readFileSync(this.disk,'utf8'))
       this.current=old.current.map(x=>terminal.includes(x.state)?x:{...x,state:'已停止',message:'上次退出时任务尚未完成'})
+      this.titleBatch=old.titleBatch||null
       this.records=old.records
       this.directory=old.directory||''
       this.base=old.base||this.directory
     }catch{}
   }
-  snapshot(){return {active:this.active,current:this.current,total:this.records.length,base:this.base,directory:this.directory}}
+  notes(){
+    if(!fs.existsSync(this.notesFile))return []
+    const list=JSON.parse(fs.readFileSync(this.notesFile,'utf8'))
+    if(!Array.isArray(list))throw Error('无法读取一刀不剪任务记录')
+    return list
+  }
+  saveNote({batchId,roi,label,rates,directory}){
+    const batch=this.titleBatch
+    if(this.active||!batch||batch.id!==batchId||!batch.items.length)throw Error('请等待本批下载完成后再保存')
+    if(!roi||!label||typeof label!=='string'||!label.startsWith('-'))throw Error('请先计算保本 ROI')
+    if(!directory||!path.isAbsolute(directory))throw Error('请选择完整目录')
+    const dir=path.resolve(directory)
+    const item={id:randomUUID(),time:Date.now(),name:path.basename(dir)||dir,directory:dir,batchId,
+      titles:batch.items.map(x=>x.caption),roi,label,rates}
+    const list=this.notes()
+    fs.writeFileSync(this.notesFile+'.tmp',JSON.stringify([item,...list]))
+    fs.renameSync(this.notesFile+'.tmp',this.notesFile)
+    return item
+  }
+  snapshot(){return {active:this.active,current:this.current,titleBatch:this.titleBatch,total:this.records.length,base:this.base,directory:this.directory}}
   notify(disk=false){
     if(disk){
       try{
-        fs.writeFileSync(this.disk+'.tmp',JSON.stringify({current:this.current,records:this.records,base:this.base,directory:this.directory}))
+        fs.writeFileSync(this.disk+'.tmp',JSON.stringify({current:this.current,titleBatch:this.titleBatch,records:this.records,base:this.base,directory:this.directory}))
         fs.renameSync(this.disk+'.tmp',this.disk)
       }catch(e){this.emit({message:'解析记录未能写入磁盘，请检查磁盘空间'})}
     }
@@ -73,7 +95,7 @@ class TraceJobs{
     }
     this.notify(disk)
   }
-  start({text,mode,dir,base=dir,retain=false}){
+  start({text,mode,dir,base=dir,retain=false,retry=false}){
     if(this.active)throw Error('已有溯源任务正在处理')
     const links=traceLinks(text)
     if(!links.length||links.length>25)throw Error('请每批输入 1 至 25 条抖音作品链接')
@@ -105,6 +127,13 @@ class TraceJobs{
     }
     this.promise=Promise.allSettled([run(),run()]).finally(()=>{
       for(const item of todo)if(!terminal.includes(item.state))item.state='已停止'
+      if(mode!=='info'){
+        const entries=todo.filter(x=>x.state!=='重复作品'&&x.caption!==undefined)
+        const prior=retry&&this.titleBatch?.directory===this.directory?this.titleBatch.items:[]
+        const items=new Map(prior.map(x=>[x.videoId,x]))
+        for(const {videoId,caption} of entries)items.set(videoId,{videoId,caption})
+        this.titleBatch={id:randomUUID(),directory:this.directory,items:[...items.values()]}
+      }
       this.active=false;this.controller=null;this.notify(true)
     })
     return this.snapshot()
@@ -118,7 +147,7 @@ class TraceJobs{
       this.patch(row,{state:'溯源中'})
       let info
       for(let attempt=0;attempt<2;attempt++){
-        try{info=await resolveSource(row.url,signal,this.send);break}
+        try{info=await resolveSource(row.url,signal,this.send,(videoId,caption)=>Object.assign(row,{videoId,caption}));break}
         catch(e){
           if(signal.aborted||attempt||!/超时|无法连接|HTTP 5/.test(e.message))throw e
           await new Promise(r=>setTimeout(r,650))
@@ -128,7 +157,7 @@ class TraceJobs{
       if(seen.has(info.id)){this.patch(row,{state:'重复作品',videoId:info.id,title:info.title});return}
       seen.add(info.id)
       const best=info.options[0]
-      this.patch(row,{marked:info.marked,skipped:info.skipped,title:info.title,author:info.author,videoId:info.id,seconds:info.seconds,source:info.page,bytes:best.bytes,quality:best.label,choices:info.options.map(x=>({label:x.label,bytes:x.bytes})),state:'已解析'},true)
+      this.patch(row,{caption:info.caption,marked:info.marked,skipped:info.skipped,title:info.title,author:info.author,videoId:info.id,seconds:info.seconds,source:info.page,bytes:best.bytes,quality:best.label,choices:info.options.map(x=>({label:x.label,bytes:x.bytes})),state:'已解析'},true)
       if(row.mode==='info')return
       temp=fs.mkdtempSync(path.join(this.directory,'.shizhen-'))
       let file,media,last

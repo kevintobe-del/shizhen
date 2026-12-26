@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const {execFileSync}=require('node:child_process')
 const {dialog}=require('electron')
-module.exports=async function check(main,dir){
+module.exports=async function check(main,dir,traces){
  const run=source=>main.webContents.executeJavaScript(source)
  const delay=ms=>new Promise(r=>setTimeout(r,ms))
  const file=path.join(dir,'测试片段.mp4')
@@ -117,7 +117,46 @@ module.exports=async function check(main,dir){
    await traceSet('tr-commission','20')
    await click('[data-do=traceCalculate]')
    answers.quickROI=await run("document.querySelector('#tr-label').value")
-   assert.equal(answers.quickROI,'6.79-20%-1.1')
+   assert.equal(answers.quickROI,'-6.79-20%-1.1')
+   const originalSend=traces.send
+   try{
+     const bytes=fs.readFileSync(file)
+     const titles=['冬日  围裙 #新品#标签','保留完整标题 & <试用>','#只有标签']
+     traces.send=async(url,method)=>{
+       const u=new URL(url)
+       if(u.hostname==='www.iesdouyin.com'){
+         const id=u.pathname.split('/')[3]
+         const data={aweme_id:id,desc:titles[Number(id.slice(-1))],video:{play_addr:{url_list:['https://v.douyinvod.com/test.mp4']}}}
+         return new Response('<script>window._ROUTER_DATA='+JSON.stringify(data)+'</script>',{headers:{'Content-Type':'text/html'}})
+       }
+       return new Response(method==='HEAD'?null:bytes,{headers:{'content-length':String(bytes.length),'content-type':'video/mp4'}})
+     }
+     await traceSet('trace-text',titles.map((_,i)=>'720000000000000000'+i).join('\n'))
+     await click('[data-do=traceGo]')
+     for(let i=0;i<100&&!traces.titleBatch;i++)await delay(100)
+     await delay(240)
+     assert(traces.current.every(x=>x.state==='已完成'))
+     assert.deepEqual(await run("Array.from(document.querySelectorAll('#tn-panel textarea'),x=>x.value)"),['冬日  围裙','保留完整标题 & <试用>',''])
+     await click('#tn-panel [data-do=traceCopyField]')
+     await delay(90)
+     assert.equal(traces.copied,'冬日  围裙')
+     await click('[data-do=traceSaveNotes]')
+     await delay(180)
+     await click('nav [data-page=traceNotes]')
+     await delay(250)
+     await click('.tn-record summary')
+     assert.equal(await run("document.querySelector('.tn-record strong').textContent"),'商品乙')
+     await click('.tn-record .tr-answer button')
+     await delay(100)
+     assert.equal(traces.copied,answers.quickROI)
+     await click('.tn-record .tn-item textarea + button')
+     await delay(100)
+     assert.equal(traces.copied,'冬日  围裙')
+     answers.savedTitles=traces.notes()[0].titles.length
+     await click('nav [data-page=trace]')
+     await click('[data-do=traceClean]')
+     await delay(150)
+   }finally{traces.send=originalSend}
    await traceSet('tr-refund','100')
    await click('[data-do=traceCalculate]')
    assert.equal(await run("document.querySelector('#tr-label').value"),'')
@@ -125,7 +164,7 @@ module.exports=async function check(main,dir){
    await traceSet('tr-fee','0')
    await traceSet('tr-multiple','1.2')
    await click('[data-do=traceCalculate]')
-   assert.equal(await run("document.querySelector('#tr-label').value"),'6.00-20%-1.2')
+   assert.equal(await run("document.querySelector('#tr-label').value"),'-6.00-20%-1.2')
    const fillLinks=async text=>run("(()=>{const el=document.querySelector('#trace-text');el.value="+JSON.stringify(text)+";el.dispatchEvent(new Event('input',{bubbles:true}));return document.querySelector('#trace-count').textContent})()")
    answers.recognized=await fillLinks('分享 https://www.douyin.com/video/1234567890123456789\n1234567890123456789\nhttps://v.douyin.com/ABC123/')
    assert.equal(answers.recognized,'已识别 2 条链接')
