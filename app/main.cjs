@@ -14,7 +14,7 @@ app.setPath('userData',data)
 app.setAppUserModelId('studio.shizhen.local')
 app.setName('拾帧')
 app.commandLine.appendSwitch('lang','zh-CN')
-if(testing&&process.env.SZ_CHECK_COMPASS!=='1')app.commandLine.appendSwitch('proxy-server','127.0.0.1:1')
+if(testing&&process.env.SZ_CHECK_COMPASS!=='1'&&!/^\d{12,22}$/.test(process.env.TRACE_CHECK_ID||''))app.commandLine.appendSwitch('proxy-server','127.0.0.1:1')
 protocol.registerSchemesAsPrivileged(['szmedia'].map(scheme=>({scheme,privileges:{standard:true,secure:true,stream:true,supportFetchAPI:true}})))
 const asset=f=>path.join(__dirname,f)
 const resources=process.resourcesPath
@@ -34,7 +34,7 @@ function saveLibrary(){
   return assets()
 }
 let main,busy,history=[],quitting=false
-let traces,compass
+let traces,compass,tracePortal
 function keep(){
   const tmp=logFile+'.tmp'
   fs.writeFileSync(tmp,JSON.stringify(history))
@@ -67,13 +67,31 @@ function register(){
   handle('openCompass',target=>{compass.open(target);return true})
   handle('clearCompass',()=>compass.clearSession())
   handle('compassState',()=>compass.opened)
+  const portal=tracePortal=require('./trace-window.cjs').createTraceWindow(testing)
   traces=new TraceJobs(resources,data,emit,row=>{
     history=[row,...history].slice(0,500)
     emit(row);keep()
-  })
+  },portal.send,true)
+  if(testing)traces.interval=0
   if(traces.base&&fs.existsSync(traces.base))folders.add(traces.base)
+  const ytSession=require('./yt-session.cjs')
+  handle('ytSession',async action=>{
+    if(action==='clear')return ytSession.select('')
+    if(action==='choose'){
+      const res=await dialog.showOpenDialog(main,{title:'选择本人授权使用的抖音会话文件（Netscape 格式）',properties:['openFile'],filters:[{name:'Cookie 文本',extensions:['txt']}]})
+      if(!res.canceled)return ytSession.select(res.filePaths[0])
+    }
+    return ytSession.has()
+  })
   handle('traceNotes',()=>traces.notes())
   handle('traceSaveNote',opts=>traces.saveNote(opts))
+  handle('traceAccess',action=>{
+    if(action==='open'&&traces.paused)return portal.open(traces.paused.url)
+    if(action==='check')return traces.checkAccess()
+    if(action==='resume')return traces.resume()
+    if(action==='end')return traces.defer()
+    throw Error('没有暂停的任务')
+  })
   handle('traceSnapshot',()=>traces.snapshot())
   handle('traceHistory',()=>traces.records)
   handle('tracePaste',()=>clipboard.readText().slice(0,100000))
@@ -198,7 +216,7 @@ async function boot(){
   main.webContents.on('will-navigate',e=>e.preventDefault())
   main.on('close',e=>{
     if(quitting)return
-    if((busy||traces?.active||BrowserWindow.getAllWindows().length>1)&&dialog.showMessageBoxSync(main,{type:'question',buttons:['返回工作台','退出拾帧'],message:'退出将关闭所有拾帧窗口，并停止正在处理的任务。'})!==1){e.preventDefault();return}
+    if((busy||traces?.active||traces?.checking||BrowserWindow.getAllWindows().length>1)&&dialog.showMessageBoxSync(main,{type:'question',buttons:['返回工作台','退出拾帧'],message:'退出将关闭所有拾帧窗口，并停止正在处理的任务。'})!==1){e.preventDefault();return}
     quitting=true
     busy?.cancel()
     traces?.stop()
@@ -225,7 +243,7 @@ async function smoke(){
       await run("document.querySelector('[data-page=home]').click()")
       await new Promise(r=>setTimeout(r,400))
       fs.writeFileSync(asset('../../../home.png'),(await main.webContents.capturePage()).resize({width:1320}).toPNG())
-      result.integration=await require('./check.cjs')(main,data,traces)
+      result.integration=await require('./check.cjs')(main,data,traces,tracePortal)
       result.compass=await require('../../../rank-test.cjs')(main,compass)
     }
     result.windows=BrowserWindow.getAllWindows().length

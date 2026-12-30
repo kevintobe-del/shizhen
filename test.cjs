@@ -16,6 +16,41 @@ async function check(){
  assert.equal(breakeven({...base,returns:100}).roi,null)
  assert.deepEqual(links('分享 https://v.douyin.com/Ab01/，https://v.douyin.com/Ab01',true),['https://v.douyin.com/Ab01/'])
  assert.deepEqual(links('1234567890123456789'),['https://www.douyin.com/video/1234567890123456789'])
+ const yt=require('./app/yt-session.cjs')
+ const link='https://www.douyin.com/video/7683444504996613430'
+ assert.deepEqual(yt.unique([link,link+'?a=1']),[link])
+ assert(!yt.douyin('https://douyin.com.other.example/video/123'))
+ const fixture=path.join(dir,'test-cookies.txt')
+ const sample='.douyin.com\tTRUE\t/\tTRUE\t0\tdummy\tsample\n'
+ const raw=sample+'.example.com\tTRUE\t/\tTRUE\t0\tother\tskip\n'+sample.replace('\t0\t','\t100\t')
+ fs.writeFileSync(fixture,raw)
+ assert.throws(()=>yt.filterCookies('not a cookie'),/Netscape/)
+ assert(yt.select(fixture))
+ const fake=new Engine(root)
+ let calls=0,tmp
+ fake.run=async(exe,args)=>{
+   calls++
+   tmp=args[args.indexOf('--cookies')+1]
+   assert.notEqual(tmp,fixture)
+   assert.equal(fs.readFileSync(tmp,'utf8'),'# Netscape HTTP Cookie File\n'+sample)
+   throw Error('WARNING: HTTP Error 403: Forbidden\nERROR: [Douyin] Fresh cookies (not necessarily logged in) are needed')
+ }
+ await assert.rejects(fake.download(link,dir,()=>{}),/会话/)
+ assert(!fs.existsSync(tmp))
+ assert.equal(fs.readFileSync(fixture,'utf8'),raw)
+ await assert.rejects(fake.download(link,dir,()=>{}),/会话/)
+ assert.equal(calls,1)
+ yt.select(fixture)
+ const pending=fake.download(link,dir,()=>{})
+ fake.cancel()
+ await assert.rejects(pending)
+ assert.equal(calls,1)
+ assert.equal(yt.classify('HTTP Error 429: Too Many Requests'),'limit')
+ yt.block('limit')
+ yt.select(fixture)
+ await assert.rejects(yt.pace(new AbortController().signal),/429/)
+ yt.select('')
+ console.log('PASS Douyin URL dedup, session filtering, temporary cleanup, 403/429 backoff and cancellation')
  const server=require('http').createServer((req,res)=>{
    res.writeHead(200,{'Content-Type':'video/mp4','Content-Length':fs.statSync(source).size})
    if(req.method==='HEAD')res.end()

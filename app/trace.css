@@ -74,3 +74,8 @@ nav button[data-page=trace]:not(.selected){color:#275fed;font-weight:600}
 .tn-body .tr-answer{margin-bottom:10px}
 nav button[data-page=traceNotes]{white-space:nowrap}
 aside>header small{font-size:13px;font-weight:500;color:#627593;letter-spacing:0}
+#trace-access{margin:10px 0 14px}
+.trace-alert{border:1px solid #ecd5a1;border-radius:12px;padding:16px;background:#fffbf1;color:#744b0d}
+.trace-alert p{margin:7px 0 12px;font-size:14px;line-height:1.6}
+.trace-alert .row{flex-wrap:wrap}
+.trace-alert button:disabled{opacity:.55;cursor:wait}

@@ -93,7 +93,24 @@ function traceSetText(t){
  localStorage.setItem('trace.input',traceText)
  if($('#trace-count'))$('#trace-count').innerHTML=traceCount()
 }
+function traceAccessPanel(){
+ const p=traceData.paused
+ if(!p)return '<small class="trace-hint">'+(traceData.active?'正在逐条比选源视频 · 作品请求间隔至少 3.5 秒':'多档画质比选 · 优先保存实测体积最大的可用视频 · 遇到验证自动暂停')+'</small>'
+ const actions=traceData.checking?btn('traceStop','取消检测','secondary'):
+   (p.ready?btn('traceContinue','继续本批','primary'):btn('traceOfficial','打开官方验证页面','secondary')+btn('traceCheck','重新检测','primary'))+btn('traceEnd','结束本批','link')
+ return '<section class="trace-alert" role="status"><h2>'+(traceData.checking?'正在检测当前作品':p.ready?'可以继续处理':'已暂停 · 剩余 '+p.links.length+' 条')+'</h2><p>'+esc(p.message)+'</p><div class="row">'+actions+'<small id="trace-clock"></small></div></section>'
+}
+function traceClock(){
+ const node=document.getElementById('trace-clock')
+ if(!node)return
+ const seconds=Math.max(0,Math.ceil(((traceData.paused?.until||0)-Date.now())/1000))
+ node.textContent=seconds?'冷却剩余 '+seconds+' 秒':''
+ const check=document.querySelector('[data-do=traceCheck]')
+ if(check)check.disabled=seconds>0
+}
+setInterval(traceClock,1000)
 function traceControls(){
+ if(traceData.paused)return ''
  if(traceData.active)return btn('traceStop','停止本批','secondary danger')
  return btn('traceEmpty','清空','secondary')+btn('tracePaste','粘贴','secondary','copy')+btn('traceInfo','仅解析','secondary')+btn('traceQC','千川比例适配下载','secondary qc')+btn('traceGo','开始溯源','primary','play')
 }
@@ -104,7 +121,7 @@ function traceCard(r,history=false){
  const pending=['下载中','千川适配中','切换源'].includes(r.state)
  const fileInfo=[r.author,r.seconds?r.seconds+' 秒':'',r.dimensions].filter(Boolean).join(' · ')
  const buttons=btn('traceCopy','复制链接','link','',r.id)+(result?btn('traceReveal','打开位置','link','',r.id)+btn('traceCollect','入库','link','',r.id):'')+
-   (!traceData.active?(r.state==='已解析'||history?btn('traceSave','下载源视频','link','',r.id)+btn('traceAdapt','千川适配','link','',r.id):traceRetryable(r)?btn('traceRetry','重试','link','',r.id):''):'')
+   (!traceData.active&&!traceData.paused?(r.state==='已解析'||history?btn('traceSave','下载源视频','link','',r.id)+btn('traceAdapt','千川适配','link','',r.id):traceRetryable(r)?btn('traceRetry','重试','link','',r.id):''):'')
  return `<section class="trace-card"><div class="row"><h3 title="${esc(r.title||r.url)}">${esc(r.title||r.videoId||r.url)}</h3><span class="spacer"></span><span class="tag ${status}">${esc(r.state)}${pending?' '+r.progress+'%':''}</span></div>
  <div class="row sub"><b>${esc(r.videoId||'短链')}</b><small>${esc(fileInfo)}</small>${history?`<small>${new Date(r.time).toLocaleString('zh-CN')}</small>`:''}</div>
  ${pending?`<progress value="${r.progress}" max="100"></progress>`:''}
@@ -119,7 +136,7 @@ function traceTasks(){
  const failures=rows.filter(traceRetryable).length
  const total=rows.filter(x=>x.state!=='重复作品').length
  const hasInfo=rows.some(x=>x.state==='已解析')
- return `<div class="row trace-tasks"><h2>下载任务</h2><small>已解析 ${resolved}/${total}　已下载 ${complete}/${total}${failures?'　待重试 '+failures:''}</small><span class="spacer"></span>${traceData.active?'':(hasInfo?btn('traceAll','下载全部源视频','link'):'')+(failures?btn('traceResume','继续未完成','link'):'')+btn('traceClean','清空已完成','secondary')}</div>
+ return `<div class="row trace-tasks"><h2>下载任务</h2><small>已解析 ${resolved}/${total}　已下载 ${complete}/${total}${failures?'　待重试 '+failures:''}</small><span class="spacer"></span>${traceData.active||traceData.paused?'':(hasInfo?btn('traceAll','下载全部源视频','link'):'')+(failures?btn('traceResume','继续未完成','link'):'')+btn('traceClean','清空已完成','secondary')}</div>
  ${rows.length?rows.map(x=>traceCard(x)).join(''):'<div class="trace-empty">'+icon('trace')+'<div><h3>等待添加视频</h3><p>解析后会在这里显示作品标题、视频 ID、源文件大小和下载进度。</p></div></div>'}`
 }
 function tracePage(){
@@ -127,6 +144,7 @@ function tracePage(){
  <h1>一刀不剪</h1><p class="trace-intro">粘贴抖音作品链接或分享文案，自动比较可用视频，优先保存较大的版本。源视频下载保留完整时长，不做裁剪或重编码。</p>
  ${rankBanner()}<section class="trace-box"><label for="trace-text">${icon('links')}视频溯源</label><textarea id="trace-text" maxlength="100000" spellcheck="false" placeholder="粘贴抖音作品链接、短链接、分享文案或作品 ID，每批最多 25 条。&#10;支持多行输入，重复链接会自动合并。">${esc(traceText)}</textarea>
  <div class="row trace-actions"><span id="trace-count">${traceCount()}</span><span class="spacer"></span><div class="row" id="trace-controls">${traceControls()}</div></div>
+ <div id="trace-access">${traceAccessPanel()}</div>
  <div class="row trace-dir"><strong>保存路径</strong><input id="trace-base" aria-label="保存路径" placeholder="选择保存文件夹" readonly value="${esc(traceBase)}">${btn('traceFolder','浏览','secondary','folder')}</div>
  <div class="row trace-dir"><strong>完整目录</strong><input id="trace-folder" aria-label="完整目录" placeholder="填写所选目录下的完整路径或子文件夹名，留空使用上方目录" spellcheck="false" value="${esc(traceFolder)}"></div>
  <p class="trace-hint" id="trace-qc-path"></p>
@@ -139,12 +157,14 @@ function traceUpdate(snapshot){
  traceData=snapshot
  status()
  if(page!=='trace')return
- if(old!==snapshot.active)$('#trace-controls').innerHTML=traceControls()
+ if(!snapshot.active||!old)$('#trace-controls').innerHTML=traceControls()
+ if(!snapshot.active||!old)$('#trace-access').innerHTML=traceAccessPanel()
+ traceClock()
  if(old!==snapshot.active||previousBatch!==snapshot.titleBatch?.id)$('#tn-panel').innerHTML=traceTitlePanel()
  tracePathState()
  $('#trace-records').innerHTML=icon('jobs')+'解析记录（'+traceData.total+'）'
  $('#trace-tasks').innerHTML=traceTasks()
- if(old&&!snapshot.active)show('本批任务结束，可在下方查看结果')
+ if(old&&!snapshot.active)show(snapshot.paused?'本批已暂停，请查看验证提示':'本批任务结束，可在下方查看结果')
 }
 function displayHistory(){
  const query=$('#trace-search').value.trim().toLowerCase()
@@ -164,9 +184,10 @@ function displayHistory(){
  append()
 }
 function tracePathState(){
+ traceClock()
  if(!$('#trace-folder'))return
- $('#trace-folder').disabled=traceData.active
- $('[data-do=traceFolder]').disabled=traceData.active
+ $('#trace-folder').disabled=traceData.active||!!traceData.paused
+ $('[data-do=traceFolder]').disabled=traceData.active||!!traceData.paused
  tracePathPreview()
 }
 async function chooseTraceFolder(){
@@ -232,6 +253,11 @@ async function traceAction(a,v){
  case 'traceGo':return beginTrace('source')
  case 'traceQC':return beginTrace('qc')
  case 'traceInfo':return beginTrace('info')
+ case 'traceOfficial':await api.traceAccess('open');return
+ case 'traceCheck':await api.traceAccess('check');return
+ case 'traceContinue':await api.traceAccess('resume');return
+ case 'traceEnd':return ask('结束暂停的任务','<p>保留当前列表和已下载文件，解除暂停后可提交新任务。新批次会替换当前列表。</p>','结束本批','traceEndConfirm')
+ case 'traceEndConfirm':modal.close();await api.traceAccess('end');return
  case 'traceStop':return api.traceStop()
  case 'traceSave':return beginTrace('source',traceUrl(row),true)
  case 'traceAdapt':return beginTrace('qc',traceUrl(row),true)

@@ -47,7 +47,7 @@ async function request(url,method,signal,referer='',maxTime=15000,stopOnID=false
     if(stopOnID&&traceID(url))return {url}
     let r
     try{
-      r=await fetch(url,{method,redirect:'manual',headers:{'User-Agent':ua,'Accept-Encoding':'identity',Accept:referer?'*/*':'text/html',...(referer?{Referer:referer}:{})},signal:AbortSignal.any([signal,timeout])})
+      r=await fetch(url,{method:method==='RANGE'?'GET':method,redirect:'manual',headers:{'User-Agent':ua,...(method==='RANGE'?{Range:'bytes=0-0'}:{}),'Accept-Encoding':'identity',Accept:referer?'*/*':'text/html',...(referer?{Referer:referer}:{})},signal:AbortSignal.any([signal,timeout])})
     }catch(e){
       signal.throwIfAborted()
       throw Error(timeout.aborted?'访问超时，请稍后重试':'无法连接抖音，请检查网络'+(e.cause?.code?'（'+e.cause.code+'）':''))
@@ -57,10 +57,16 @@ async function request(url,method,signal,referer='',maxTime=15000,stopOnID=false
       url=new URL(r.headers.get('location'),url).href
       continue
     }
+    if(method==='HEAD'&&referer&&[404,405,501].includes(r.status)){
+      await r.body?.cancel()
+      method='RANGE'
+      continue
+    }
     if(!r.ok){
       await r.body?.cancel()
       throw Error('平台未提供可用内容（HTTP '+r.status+'）')
     }
+    if(method==='RANGE')await r.body?.cancel()
     return r
   }
   throw Error('作品链接跳转次数过多')
@@ -94,14 +100,21 @@ function readItem(html,id){
       for(const child of Object.values(item))if(child&&typeof child==='object')stack.push(child)
     }
   }
-  if(/作品已删除|视频已删除|视频不存在|作品不存在/.test(html))throw Error('该作品已删除或不可访问')
-  throw Error('公开页面没有返回该作品的视频信息，可能需要验证或作品不可见')
+  const visible=html.replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi,' ').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim()
+  if(!visible&&/byted_acrawler/i.test(html)&&/__ac_nonce/.test(html)){
+    throw Object.assign(Error('抖音返回浏览器检查页，未取得作品信息'),{code:'VERIFY_PAGE',kind:'BROWSER_CHECK'})
+  }
+  if(/^(?:please wait[. …]*|请稍候[. …]*)$/i.test(visible)||/安全验证|完成验证后继续|请完成验证|访问过于频繁|请拖动滑块|异常访问|人机验证/.test(visible.slice(0,300))){
+    throw Object.assign(Error('抖音返回等待或验证页面，未取得作品信息'),{code:'VERIFY_PAGE'})
+  }
+  if(/作品已删除|视频已删除|视频不存在|作品不存在/.test(visible))throw Error('该作品已删除或不可访问')
+  throw Object.assign(Error('页面未包含该作品的视频数据，请确认作品可见或检查页面结构'),{code:'NO_DETAIL'})
 }
 function sources(item){
   const video=item.video,addr=video.play_addr||video.playAddr
   const pool=new Map()
   const marked=new Set()
-  function add(url,label){
+  function add(url,label,meta={}){
     try{
       let href=trusted(url)
       if(markedMedia(href)){
@@ -109,13 +122,18 @@ function sources(item){
         href=alternateMedia(href)
         if(markedMedia(href))return
       }
-      if(!pool.has(href))pool.set(href,{url:href,label})
+      if(!pool.has(href))pool.set(href,{url:href,label,...meta})
     }catch{}
   }
-  function addrList(a,label){
+  function addrList(a,label,gear={}){
+    const pixels=(a?.width||gear.width||video.width||0)*(a?.height||gear.height||video.height||0)
+    const declared=Number(a?.data_size||a?.dataSize)||0
+    const bitrate=Number(gear.bit_rate||gear.bitRate)||Math.round(declared*8000/(video.duration||1))
+    const h264=label.includes('H.264')||/h264|avc/i.test(gear.gear_name||gear.codec_type||'')||gear.is_h265===0
+    const meta={pixels,declared,bitrate,h264,mirror:declared?{}:null,width:a?.width||gear.width||video.width,height:a?.height||gear.height||video.height}
     const list=a?.url_list||a?.urlList||a?.src||a
-    if(Array.isArray(list))for(const url of list.slice(0,3))add(url,label)
-    else if(typeof list==='string')add(list,label)
+    if(Array.isArray(list))for(const url of list.slice(0,3))add(url,label,meta)
+    else if(typeof list==='string')add(list,label,meta)
   }
   const uri=addr?.uri||video.vid
   if(typeof uri==='string'&&/^[a-z0-9_-]{8,128}$/i.test(uri)){
@@ -125,13 +143,19 @@ function sources(item){
   }
   addrList(addr,'分享页视频')
   addrList(video.play_addr_h264||video.playAddrH264,'H.264')
-  for(const rate of video.bit_rate||video.bitRateList||[])addrList(rate.play_addr||rate.playAddr,'多码率')
+  const rates=video.bit_rate||video.bitRateList||video.bit_rate_list||video.bitRate
+  for(const rate of Array.isArray(rates)?rates:[]){
+    if(!rate)continue
+    const name=String(rate.gear_name||rate.gearName||'多码率').slice(0,28)
+    addrList(rate.play_addr_h264||rate.playAddrH264,'H.264 '+name,rate)
+    addrList(rate.play_addr||rate.playAddr,name,rate)
+  }
   addrList(video.download_addr||video.downloadAddr,'公开下载')
-  return {candidates:[...pool.values()].slice(0,10),marked:marked.size}
+  return {candidates:[...pool.values()],marked:marked.size}
 }
-function validType(r){
+function validType(r,player=false){
   const type=(r.headers.get('content-type')||'').toLowerCase()
-  return type.startsWith('video/')||type.startsWith('application/octet-stream')
+  return (player&&type.startsWith('audio/'))||type.startsWith('video/')||type.startsWith('application/octet-stream')
 }
 async function resolveSource(input,signal,send=request,onCaption){
   const [link]=traceLinks(input)
@@ -140,7 +164,9 @@ async function resolveSource(input,signal,send=request,onCaption){
   if(!id){
     const landing=await send(link,'GET',signal,'',15000,true)
     id=traceID(landing.url)
-    await landing.body?.cancel()
+    if(!id&&/text\/html/i.test(landing.headers?.get('content-type')||'')){
+      try{readItem(await htmlText(landing),'')}catch(e){if(e.code==='VERIFY_PAGE')throw e}
+    }else await landing.body?.cancel()
     if(!id)throw Error('短链没有指向单个作品，请复制作品详情链接')
   }
   const page='https://www.douyin.com/video/'+id
@@ -150,28 +176,71 @@ async function resolveSource(input,signal,send=request,onCaption){
     try{
       const html=await htmlText(await send(source,'GET',signal))
       detail=readItem(html,id);break
-    }catch(e){signal.throwIfAborted();error??=e}
+    }catch(e){signal.throwIfAborted();if(e.code==='VERIFY_PAGE'||/HTTP (401|403|429)/.test(e.message))throw e;error??=e}
   }
-  if(!detail)throw error
+  let desktop,playerError
+  if(send.player){
+    try{
+      const result=await send.player(page,signal,detail||{video:{}})
+      desktop=Array.isArray(result)?{urls:result}:result
+    }catch(e){
+      signal.throwIfAborted()
+      if(e.code==='VERIFY_PAGE'||/HTTP (401|403|429)/.test(e.message))throw e
+      playerError=e
+    }
+  }
+  const native=desktop?.native
+  const exact=native&&String(native.aweme_id)===id&&native.video?native:null
+  detail=detail||exact
+  if(!detail)throw playerError||error
   const caption=String(detail.desc||detail.title||'').split('#',1)[0].trim()
   onCaption?.(id,caption)
-  const {candidates,marked}=sources(detail)
-  let skipped=0
+  const {candidates,marked:initialMarks}=sources(detail)
+  let marked=initialMarks
+  if(exact){
+    const extra=exact===detail?{candidates,marked:0}:sources(exact)
+    marked+=extra.marked
+    for(const x of extra.candidates){
+      if(x.label==='分享页视频')x.label='作品详情'
+      x.label+=(x.pixels?' · '+Number(x.width)+'×'+Number(x.height):'')
+    }
+    if(exact!==detail)candidates.unshift(...extra.candidates)
+  }
+  for(const url of desktop?.urls||[]){
+    try{candidates.push({url:trusted(url),label:'官方播放器',player:true})}catch{}
+  }
+  const rank=(a,b)=>Number(!!b.h264)-Number(!!a.h264)||(b.pixels||0)-(a.pixels||0)||(b.bitrate||0)-(a.bitrate||0)||(b.declared||0)-(a.declared||0)
+  candidates.sort(rank)
+  let skipped=0,probeError
   const unavailable='检测到水印标记，未找到可用的替代资源，已停止保存'
   if(!candidates.length&&marked)throw Error(unavailable)
   if(!candidates.length)throw Error('该作品没有公开的视频轨道，图文作品不支持视频溯源')
-  const checked=await Promise.all(candidates.map(async x=>{
+  const checked=[]
+  // 按顺序探测，遇到明确限流时不继续请求余下地址。
+  const seen=new Set(),confirmed=new Set(),reserve=[]
+  for(const x of candidates){
+    if(seen.has(x.url))continue
+    seen.add(x.url)
+    signal.throwIfAborted()
     try{
+      checkMedia(x.url)
+      if(x.mirror&&confirmed.has(x.mirror)){reserve.push(x);continue}
       const r=await send(x.url,'HEAD',signal,page,12000)
       checkMedia(r.url)
-      if(!validType(r))return null
-      return {...x,bytes:Number(r.headers.get('content-length'))||0}
-    }catch(e){if(e.code==='MARKED_MEDIA')skipped++;return null}
-  }))
+      if(!validType(r,x.player))continue
+      const bytes=Number(r.headers.get('content-range')?.split('/')[1]||r.headers.get('content-length'))||0
+      if(x.mirror&&bytes===x.declared)confirmed.add(x.mirror)
+      checked.push({...x,audioOnly:/^audio\//i.test(r.headers.get('content-type')||''),bytes})
+    }catch(e){if(/HTTP 429/.test(e.message))throw e;if(e.code==='MARKED_MEDIA')skipped++;else if(!probeError||/HTTP 403/.test(e.message))probeError=e}
+  }
   signal.throwIfAborted()
-  const options=checked.filter(Boolean).sort((a,b)=>b.bytes-a.bytes)
+  const options=checked.sort((a,b)=>Number(a.audioOnly)-Number(b.audioOnly)||b.bytes-a.bytes||rank(a,b))
+  if(options[0]?.audioOnly)throw Error('仅取得音轨，未找到可用视频')
+  if(!options.length&&playerError&&(!probeError||/HTTP 404/.test(probeError.message)))throw playerError
+  if(!options.length&&probeError)throw probeError
   if(!options.length&&(marked||skipped))throw Error(unavailable)
   if(!options.length)throw Error('未能确认视频播放地址，请检查作品是否公开或稍后重试')
+  for(const x of options)x.backups=x.mirror?reserve.filter(y=>y.mirror===x.mirror):[]
   return {id,page,marked,skipped,caption,title:String(detail.desc||detail.title||'抖音视频 '+id).replace(/\s+/g,' ').slice(0,140),author:String(detail.author?.nickname||'').slice(0,60),seconds:Math.round((detail.video.duration||0)/1000),options}
 }
 function qcPolicy(meta,bytes){
@@ -204,7 +273,7 @@ async function transfer(opt,ref,file,signal,progress,send=request){
   checkMedia(opt.url)
   const r=await send(opt.url,'GET',signal,ref,900000)
   try{checkMedia(r.url)}catch(e){await r.body?.cancel();throw e}
-  if(!validType(r)){await r.body?.cancel();throw Error('返回内容不是视频')}
+  if(!validType(r,opt.player)){await r.body?.cancel();throw Error('返回内容不是视频')}
   const size=Number(r.headers.get('content-length'))||opt.bytes
   let got=0,prev=-1
   const meter=new Transform({transform(buf,_,done){

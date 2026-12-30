@@ -143,6 +143,64 @@ async function suite(){
   assert(fs.existsSync(first.result))
   assert(!events.some(x=>x.includes('aweme/v1/play')))
   assert(!fs.readdirSync(folder).some(x=>x.startsWith('.shizhen-')))
+  const sound=fs.readFileSync(video('track.m4a',['-f','lavfi','-i','sine=frequency=440:duration=2','-c:a','aac']))
+  async function splitSend(url,method,signal){
+    if(url.includes('iesdouyin.com')){
+      const item={aweme_id:id,desc:'分轨测试',video:{duration:2000,play_addr:{url_list:['https://www.iesdouyin.com/aweme/v1/playwm/?video_id=test']}}}
+      return new Response('<script>window._ROUTER_DATA='+JSON.stringify(item)+'</script>',{headers:{'content-type':'text/html'}})
+    }
+    assert(url.startsWith('https://v.douyinvod.com/'))
+    const audio=url.endsWith('m4a'),content=audio?sound:silent
+    return new Response(method==='HEAD'?null:content,{headers:{'content-length':String(content.length),'content-type':audio?'audio/mp4':'video/mp4'}})
+  }
+  splitSend.player=async()=>['https://v.douyinvod.com/video.mp4','https://v.douyinvod.com/audio.m4a']
+  const split=new TraceJobs(root,folder,()=>{},null,splitSend,true)
+  split.start({mode:'source',text:id,dir:folder})
+  await split.promise
+  assert(split.current[0].merged&&split.current[0].audio,split.current[0].message)
+  // 模拟分享页有标记、播放器只有小文件、详情的第 12 档才是原画。
+  let rounds=0
+  async function grades(url,method,signal){
+    if(url.includes('iesdouyin.com'))return splitSend(url,method,signal)
+    if(!url.startsWith('https://v.douyinvod.com/'))throw Error('HTTP 404')
+    if(method==='GET'&&rounds===1)throw Error('HTTP 410')
+    const isLarge=url.includes('/large')
+    return new Response(method==='HEAD'?null:file,{headers:{'content-type':'video/mp4','content-length':String(isLarge?file.length:100)}})
+  }
+  grades.player=async()=>{
+    rounds++
+    const rates=Array.from({length:12},(_,i)=>({play_addr_h264:{width:720,height:1280,url_list:['https://v.douyinvod.com/'+(i===11?'large':i)]}}))
+    return {native:{aweme_id:id,video:{bit_rate:rates}},urls:['https://v.douyinvod.com/player']}
+  }
+  const ranked=new TraceJobs(root,folder,()=>{},null,grades,true)
+  ranked.interval=0
+  ranked.start({mode:'source',text:id,dir:folder})
+  await ranked.promise
+  assert.equal(rounds,2)
+  assert.equal(ranked.current[0].state,'已完成',ranked.current[0].message)
+  assert.equal(ranked.current[0].choices.length,13)
+  assert.match(ranked.current[0].quality,/H.264/)
+  assert.equal(ranked.current[0].savedBytes,file.length)
+  const {readItem}=require('./app/trace-source.cjs')
+  assert.throws(()=>readItem('<body></body><script>byted_acrawler;__ac_nonce</script>',id),{kind:'BROWSER_CHECK'})
+  assert.throws(()=>readItem('<script>请完成验证</script><body>作品</body>',id),{code:'NO_DETAIL'})
+  let calls=0
+  const guarded=()=>new TraceJobs(root,folder,()=>{},null,async()=>{
+    if(++calls>1)throw Error('HTTP 429')
+    return new Response('<title>Please wait...</title>',{headers:{'content-type':'text/html'}})
+  },true)
+  const gated=guarded()
+  gated.start({mode:'info',text:id+'\n'+id2})
+  await gated.promise
+  assert.equal(calls,1)
+  const reopened=guarded()
+  assert.equal(reopened.paused.links.length,2)
+  await reopened.checkAccess()
+  assert(reopened.paused.until>Date.now()+290000)
+  await assert.rejects(reopened.checkAccess(),/冷却/)
+  reopened.defer()
+  assert.throws(()=>guarded().start({mode:'info',text:id}),/冷却/)
+  assert.equal(calls,2)
   console.log('PASS watermark flags, redirects, nested output and QC subfolder, source lookup, byte-for-byte save, fallbacks, audio merge, both QC orientations, cancellation, retry, history, deduplication')
 }
 suite().finally(()=>fs.rmSync(folder,{recursive:true,force:true,maxRetries:3}))

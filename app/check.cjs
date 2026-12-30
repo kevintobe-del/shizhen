@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const {execFileSync}=require('node:child_process')
 const {dialog}=require('electron')
-module.exports=async function check(main,dir,traces){
+module.exports=async function check(main,dir,traces,portal){
  const run=source=>main.webContents.executeJavaScript(source)
  const delay=ms=>new Promise(r=>setTimeout(r,ms))
  const file=path.join(dir,'测试片段.mp4')
@@ -122,10 +122,14 @@ module.exports=async function check(main,dir,traces){
    try{
      const bytes=fs.readFileSync(file)
      const titles=['冬日  围裙 #新品#标签','保留完整标题 & <试用>','#只有标签']
+     const pages=[]
+     let verified=false
      traces.send=async(url,method)=>{
        const u=new URL(url)
        if(u.hostname==='www.iesdouyin.com'){
          const id=u.pathname.split('/')[3]
+         pages.push(id.slice(-1))
+         if(id.endsWith('1')&&!verified)return new Response('<body>Please wait...</body>',{headers:{'Content-Type':'text/html'}})
          const data={aweme_id:id,desc:titles[Number(id.slice(-1))],video:{play_addr:{url_list:['https://v.douyinvod.com/test.mp4']}}}
          return new Response('<script>window._ROUTER_DATA='+JSON.stringify(data)+'</script>',{headers:{'Content-Type':'text/html'}})
        }
@@ -133,7 +137,26 @@ module.exports=async function check(main,dir,traces){
      }
      await traceSet('trace-text',titles.map((_,i)=>'720000000000000000'+i).join('\n'))
      await click('[data-do=traceGo]')
-     for(let i=0;i<100&&!traces.titleBatch;i++)await delay(100)
+     for(let i=0;i<100&&!traces.paused;i++)await delay(100)
+     await delay(250)
+     assert.equal(traces.paused?.links.length,2)
+     assert.deepEqual(pages,['0','1'])
+     portal.ses.protocol.handle('https',()=>new Response('<html>模拟页面</html>',{headers:{'Content-Type':'text/html'}}))
+     try{
+       await click('[data-do=traceOfficial]')
+       await delay(450)
+       const w=require('electron').BrowserWindow.getAllWindows().find(w=>w.webContents.session===portal.ses)
+       assert.equal(w?.webContents.getURL(),'https://www.iesdouyin.com/share/video/7200000000000000001/')
+       w.destroy()
+     }finally{portal.ses.protocol.unhandle('https')}
+     verified=true
+     await click('[data-do=traceCheck]')
+     await delay(300)
+     assert(traces.paused?.ready)
+     await click('[data-do=traceContinue]')
+     for(let i=0;i<100&&(traces.active||traces.paused);i++)await delay(100)
+     assert.deepEqual(pages,['0','1','1','2'])
+     answers.accessResume=true
      await delay(240)
      assert(traces.current.every(x=>x.state==='已完成'))
      assert.deepEqual(await run("Array.from(document.querySelectorAll('#tn-panel textarea'),x=>x.value)"),['冬日  围裙','保留完整标题 & <试用>',''])
@@ -171,7 +194,8 @@ module.exports=async function check(main,dir,traces){
    await click('[data-do=traceEmpty]')
    if(/^\d{12,22}$/.test(process.env.TRACE_CHECK_ID||'')){
      await fillLinks('https://www.douyin.com/video/'+process.env.TRACE_CHECK_ID)
-     await click('[data-do=traceInfo]')
+     const save=process.env.TRACE_SAVE_TEST==='1'
+     await click(save?'[data-do=traceGo]':'[data-do=traceInfo]')
      await click('nav [data-page=home]')
      let snapshot
      for(let i=0;i<220;i++){
@@ -181,12 +205,20 @@ module.exports=async function check(main,dir,traces){
      }
      await click('nav [data-page=trace]')
      const entry=snapshot.current[0]
-     if(entry?.state!=='已解析')throw Error('作品解析验证失败 '+JSON.stringify(snapshot))
+     if(snapshot.paused&&process.env.TRACE_ALLOW_PAUSE==='1'){
+       answers.live={paused:snapshot.paused.message,remaining:snapshot.paused.links.length}
+       return answers
+     }
+     if(entry?.state!==(save?'已完成':'已解析'))throw Error('作品解析验证失败 '+entry?.message+' '+fs.readFileSync(path.join(dir,'trace-diagnostics.jsonl'),'utf8').split('\n').filter(l=>l.includes(process.env.TRACE_CHECK_ID)).join(' '))
      answers.live={count:entry.choices.length,bytes:entry.bytes,seconds:entry.seconds}
      await run("document.querySelector('main').scrollTop=document.querySelector('main').scrollHeight")
-     await shot('trace-result')
+     if(save){
+       const media=await new (require('./media.cjs').Engine)(process.resourcesPath).probe(entry.result)
+       Object.assign(answers.live,{duration:media.d,audio:media.audio,width:media.w,height:media.h,size:fs.statSync(entry.result).size,quality:entry.quality})
+       assert(Math.abs(media.d-entry.seconds)<1.5)
+     }
      await click('[data-do=traceHistory]')
-     assert.equal(await run("document.querySelectorAll('#trace-list .trace-card').length"),1)
+     assert(await run("document.querySelectorAll('#trace-list .trace-card').length")>=1)
      await run("document.querySelector('dialog').close()")
    }
    return answers

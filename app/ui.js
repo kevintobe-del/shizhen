@@ -37,6 +37,7 @@ const tools={
  links:['短链提取','提取抖音分享链接','#e1f8fc','#039fbe'],roi:['保本 ROI','测算推广成本上限','#e9f8ec','#1fa360']
 }
 const names={home:'工作台',compass:'全类目选品',trace:'一刀不剪',traceNotes:'一刀不剪任务记录',personal:'素材仓库',jobs:'任务记录',ledger:'投放计划',goods:'自选商品',shop:'选品中心',edit:'视频二创',monitor:'投流监控',library:'混剪素材库',story:'分镜复刻',...Object.fromEntries(Object.entries(tools).map(([k,v])=>[k,v[0]]))}
+let ytSelected=false
 let page='home',busy=false,historyRows=[],timer,output='',drafts={},shortText='',goods=JSON.parse(localStorage.goods||'[]')
 let roi=JSON.parse(localStorage.roi||'null')||{price:'',cost:'',ship:'',ins:'0',fee:'',returns:'',policy:'resell'}
 const btn=(a,text,cls='secondary',sym='',v='')=>`<button class="${cls}" data-do="${a}" data-v="${esc(v)}">${sym?icon(sym):''}${text}</button>`
@@ -127,7 +128,7 @@ function mediaPage(){
  const d=draft(),gold=page==='gold',mix=scenarios.includes(page),fetch=page==='fetch',erase=page==='erase'
  let fields=options()
  const file=(f,i,key)=>`<div class="row file">${icon('film')}<span title="${esc(f.name)}">${esc(f.name)}</span><small>${(f.size/1048576).toFixed(1)} MB</small>${btn('preview','预览','link','play',key+i)+btn('remove','','danger','close',key+i)}</div>`
- const inputs=fetch?`<div class="panel">${title('视频链接','links')}<textarea id="urls" rows="11" placeholder="粘贴视频地址、抖音分享文案或视频 ID，每行一条">${esc(d.text)}</textarea><div class="row"><small id="cnt">已识别 ${links(d.text).length} 条</small><div class="spacer"></div>${btn('clear','清空','link')}</div><p class="note">使用本机 yt-dlp 获取公开且已获授权的视频。仅在主动下载时访问目标网站。需要平台账号或访问受限的内容可能无法保存。</p></div>`:
+ const inputs=fetch?`<div class="panel">${title('视频链接','links')}<textarea id="urls" rows="11" placeholder="粘贴视频地址、抖音分享文案或视频 ID，每行一条">${esc(d.text)}</textarea><div class="row"><small id="cnt">已识别 ${links(d.text).length} 条</small><div class="spacer"></div>${btn('clear','清空','link')}</div><p class="note">抖音作品默认先尝试公开页面。遇到 403 或会话过期，可选择本人授权的 Netscape 格式 cookies.txt，然后重新下载。仅将抖音域名的有效条目交给本机 yt-dlp，退出后不再记住选择。请勿分享文件。</p><div class="row">${btn('ytChoose',ytSelected?'更换抖音会话文件':'选择抖音会话文件','secondary','folder')}${ytSelected?btn('ytClear','取消使用','link'):''}</div><p class="note">${ytSelected?'已启用会话文件 · 仅用于抖音视频提取':'未选择会话文件 · 仅使用公开信息'}</p></div>`:
  `<div class="panel"><div class="row">${title('视频素材','film')}<div class="spacer"></div><small>${d.files.length} / 100</small>${d.files.length?btn('clear','清空','link'):''}</div><div class="drop">${icon('folder')}<h3>选择本地视频</h3><p>MP4、MOV、M4V、MKV、AVI、WEBM</p><div class="row">${btn('pick','多选视频','primary','add','video')+btn('pick','选择文件夹','secondary','folder','folder')}</div></div>
  ${erase&&d.files.length?`<div class="previewbox"><video controls src="${d.files[0].url}"></video><div id="region"></div></div>`:''}
  ${d.files.length?`<div class="files">${d.files.map((f,i)=>file(f,i,'f')).join('')}</div>`:''}</div>`
@@ -189,6 +190,10 @@ async function act(a,v){
  if(a.startsWith('ledger'))return ledgerAction(a,v)
  const d=draft()
  switch(a){
+ case 'ytChoose':case 'ytClear':
+   ytSelected=await api.ytSession(a==='ytChoose'?'choose':'clear')
+   if(page==='fetch')render(page,false)
+   return
  case 'min':case 'max':case 'exit':return api[a]()
  case 'close':modal.close();return
  case 'pick':{
@@ -213,7 +218,20 @@ async function act(a,v){
  case 'start':return start()
  case 'stop':await api.stop();show('已请求停止全部任务');return
  case 'reveal':return api.reveal(historyRows.find(r=>r.id===v).folder)
- case 'error':ask('任务详情','<p>'+esc(historyRows.find(r=>r.id===v).error)+'</p>');return
+ case 'error':{
+   const item=historyRows.find(r=>r.id===v)
+   const retry=item.mode==='fetch'&&item.state==='失败'?btn('ytBack','将该链接带回视频提取','secondary','',v):''
+   ask('任务详情','<p>'+esc(item.error)+'</p>'+retry);return
+ }
+ case 'ytBack':{
+   const item=historyRows.find(r=>r.id===v)
+   if(!item||item.mode!=='fetch')return
+   modal.close()
+   const field=draft('fetch')
+   if(field.text.trim()&&links(field.text).some(x=>x!==item.label))return ask('重试单条链接','<p>用这条失败链接替换视频提取中的现有文案？已提交的任务不受影响。</p>','替换文案','ytReplace',v)
+   field.text=item.label;return render('fetch')
+ }
+ case 'ytReplace':modal.close();draft('fetch').text=historyRows.find(r=>r.id===v).label;return render('fetch')
  case 'purge':ask('清空任务记录','<p>所有处理记录将从列表中移除，导出文件仍然保留。</p>','清空记录','clearJobs');return
  case 'clearJobs':modal.close();await api.purge();historyRows=[];break
  case 'reset':roi={price:'',cost:'',ins:'0',ship:'',fee:'',returns:'',policy:'resell'};localStorage.removeItem('roi');break
@@ -245,6 +263,7 @@ async function init(){
  document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon))
  $('nav').innerHTML=go('home',icon('home')+'工作台','')+go('compass',icon('compass')+'全类目选品','')+go('trace',icon('trace')+'一刀不剪','')+go('traceNotes',icon('jobs')+'一刀不剪任务记录','')+go('jobs',icon('jobs')+'任务记录','')+group('剪辑创作',['gold','mix','story','dedup','edit','aspect','erase'])+group('素材工具',['personal','fetch','links'])+group('电商运营',['shop','goods','roi','ledger','monitor'])
  compassOpen=await api.compassState()
+ ytSelected=await api.ytSession('status')
  traceData=await api.traceSnapshot()
  traceBase=traceData.base||traceData.directory
  traceFolder=traceData.directory

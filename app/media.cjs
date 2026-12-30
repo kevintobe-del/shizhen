@@ -1,3 +1,4 @@
+const ytSession=require('./yt-session.cjs')
 const fs = require('node:fs')
 const path = require('node:path')
 const {spawn} = require('node:child_process')
@@ -36,6 +37,8 @@ class Engine {
   }
   cancel() {
     this.cancelled=true
+    this.fetchAbort?.abort()
+    this.publicJob?.stop()
     for(const worker of this.workers||[])worker.cancel()
     if(this.child) this.child.kill()
   }
@@ -56,11 +59,12 @@ class Engine {
       })
     })
   }
-  async probe(file) {
+  async probe(file,allowAudioOnly=false) {
     if(this.cache.has(file)) return this.cache.get(file)
     const raw=await this.run(path.join(this.dir,'ffprobe.exe'),['-v','error','-protocol_whitelist','file,pipe','-show_streams','-show_format','-of','json',file])
     const meta=JSON.parse(raw),v=meta.streams.find(x=>x.codec_type==='video'&&!x.disposition?.attached_pic)
     let w=v?.width,h=v?.height,d=Number(v?.duration)||Number(meta.format.duration)
+    if(allowAudioOnly&&!v&&Number.isFinite(d)&&d>0&&meta.streams.some(x=>x.codec_type==='audio'))return {d,audio:true,file}
     if(!(w&&h&&d>0&&isFinite(d))) throw Error('未找到有效视频流或时长')
     if(Math.abs(v.side_data_list?.find(x=>x.rotation)?.rotation||0)%180===90) [w,h]=[h,w]
     const [n,div]=String(v.avg_frame_rate||v.r_frame_rate).split('/').map(Number)
@@ -71,7 +75,39 @@ class Engine {
   async download(url,folder,progress) {
     const uri=new URL(url)
     if(!['http:','https:'].includes(uri.protocol) || uri.username || uri.password || !/^https?:\/\//i.test(url)) throw Error('请输入公开的视频地址')
-    const log=await this.run(this.fetcher,['--ignore-config','--no-playlist','--no-overwrites','--no-cache-dir','--no-part','--socket-timeout','20','--retries','2','--ffmpeg-location',this.dir,'--newline','--no-simulate','--print','after_move:filepath','--progress','-f','bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b','--windows-filenames','-o','%(title).70s-%(id)s.%(ext)s','--',url],folder,str=>{
+    if(!ytSession.douyin(url))return this.fetchVideo(url,folder,progress,[])
+    this.fetchAbort=new AbortController()
+    await ytSession.pace(this.fetchAbort.signal)
+    if(!ytSession.has()&&require('./trace-input.js').traceLinks(url).length){
+      // 复用本地公开作品解析、校验和补音轨流程，临时状态与一刀不剪的记录隔离。
+      const {TraceJobs}=require('./trace-jobs.cjs')
+      const job=this.publicJob=new TraceJobs(this.resources,folder,event=>{
+        const row=event.trace?.current[0]
+        if(row?.progress)progress(row.progress)
+      })
+      job.start({mode:'source',text:url,dir:folder})
+      await job.promise
+      this.publicJob=null
+      if(this.cancelled)throw Error('已取消')
+      const row=job.current[0]
+      if(row.result)return row.result
+      const blocked=ytSession.classify(row.message||'')
+      if(blocked)throw ytSession.block(blocked)
+      if(/已删除|仅图文|图文作品|水印标记/.test(row.message||''))throw Error(row.message)
+      await ytSession.pace(this.fetchAbort.signal)
+    }
+    try{
+      return await ytSession.withSession(extra=>this.fetchVideo(url,folder,progress,['--extractor-retries','0','--sleep-requests','1',...extra]))
+    }catch(e){
+      if(this.cancelled)throw Error('已取消')
+      const kind=ytSession.classify(e.message)
+      if(kind)throw ytSession.block(kind)
+      if(/会话文件|Netscape/.test(e.message))throw e
+      throw Error('抖音下载失败，请确认作品公开、网络可用且链接未过期。')
+    }
+  }
+  async fetchVideo(url,folder,progress,extra){
+    const log=await this.run(this.fetcher,['--ignore-config',...extra,'--no-playlist','--no-overwrites','--no-cache-dir','--no-part','--socket-timeout','20','--retries',extra.length?'0':'2','--ffmpeg-location',this.dir,'--newline','--no-simulate','--print','after_move:filepath','--progress','-f','bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b','--windows-filenames','-o','%(title).70s-%(id)s.%(ext)s','--',url],folder,str=>{
       let m=str.match(/(\d+(?:\.\d+)?)%/)
       if(m)progress(Number(m[1]))
     })
@@ -171,6 +207,7 @@ class Engine {
     return {clips:clips.map(c=>[path.basename(c.p.file),+c.start.toFixed(3),+c.d.toFixed(3)]),layers:layers.selected}
   }
   async batch(o,report) {
+    if(o.mode==='fetch')o={...o,files:ytSession.unique(o.files)}
     const mix=['gold','mix','story'].includes(o.mode)
     const copies=o.mode==='dedup'?Math.floor(num(o.versions||1,1,20)):1
     const count=mix?Math.floor(num(o.count,1,100)):o.files.length*copies

@@ -23,6 +23,7 @@ with tempfile.TemporaryDirectory(dir=root,prefix='qa-') as tmp:
 result=json.loads(Path('probe.json').read_text('utf8'))
 assert result['windows']==1 and result['title']=='拾帧' and len(set(result['pages']))==21
 assert result['integration']['count']==1359 and result['integration']['dedup']=='已完成'
+assert result['integration']['accessResume']
 assert result['integration']['savedTitles']==3
 assert result['integration']['quickROI']=='-6.79-20%-1.1'
 assert result['integration']['recognized']=='已识别 2 条链接'
