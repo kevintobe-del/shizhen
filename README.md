@@ -2,17 +2,15 @@
 
 拾帧把罗盘选品、公开作品下载、本地剪辑和投放测算放在一个桌面应用里。启动后直接进入 **一刀不剪**，无需注册拾帧账号。
 
-> **当前源码与下载包**　`main` 已包含 v1.1 发布后的一刀不剪修复。下方链接指向原 v1.1 发布包。要使用本次修复，请按[构建与验证](#构建与验证)从当前源码构建。
+**[下载 Windows 便携包 v1.2](https://github.com/kevintobe-del/shizhen/releases/download/v1.2/Shizhen-v1.2-Windows.zip)**　·　[查看 Release 和校验值](https://github.com/kevintobe-del/shizhen/releases/latest)　·　[历史版本](https://github.com/kevintobe-del/shizhen/releases)
 
-**[下载 Windows 便携包 v1.1](https://github.com/kevintobe-del/shizhen/releases/download/v1.1/Shizhen-v1.1-Windows.zip)**　·　[查看 Release 和校验值](https://github.com/kevintobe-del/shizhen/releases/latest)　·　[历史版本](https://github.com/kevintobe-del/shizhen/releases)
-
-登录有仓库访问权限的 GitHub 账号后即可下载。[拾帧 v1.1](https://github.com/kevintobe-del/shizhen/releases/tag/v1.1) 新增标题提取和「一刀不剪任务记录」，支持按目录保存标题与 ROI。便携包约 329 MiB，请完整解压后再启动。
+登录有仓库访问权限的 GitHub 账号后即可下载。[拾帧 v1.2](https://github.com/kevintobe-del/shizhen/releases/tag/v1.2) 恢复多档视频比选，支持匹配音轨、自动重试和暂停后继续。便携包约 334 MiB，请完整解压后再启动。
 
 [使用说明书](使用说明.md) · [罗盘入口](selection.png) · [模拟榜单](rank-preview.png) · [素材库](library.png) · [高级去重](advanced.png)
 
 ![一刀不剪的保存目录与保本 ROI 计算器](trace.png)
 
-## v1.1 发布后的更新
+## v1.2 更新内容
 
 - **开始溯源**　合并作品详情、公开分享页和播放器资源，按实测大小比选视频，避免遗漏较大的画质档位。下载后检查时长并尝试合并分离的音轨。
 - **恢复任务**　遇到验证或限流时保留待处理链接，重启后可重新检测并继续。已完成的文件不会随暂停记录一起删除。
@@ -22,7 +20,7 @@
 
 ## 如何开始
 
-- **使用便携包**　将 Release 中的 `Shizhen-v1.1-Windows.zip`（本机构建时名为 `拾帧独立版-Windows.zip`） 完整解压到可写目录，打开 `拾帧独立版\拾帧.exe`。保留同目录的 DLL、资源和工具，无需另装 Node.js 或 Python。
+- **使用便携包**　将 Release 中的 `Shizhen-v1.2-Windows.zip`（本机构建时名为 `拾帧独立版-Windows.zip`） 完整解压到可写目录，打开 `拾帧独立版\拾帧.exe`。保留同目录的 DLL、资源和工具，无需另装 Node.js 或 Python。
 - **已有完整工程包**　解压 `拾帧独立版-完整工程.zip`，从下方“构建与验证”的构建命令开始。
 - **从 GitHub 获取**　仓库使用 Git LFS 保存三个大型运行文件。请使用下面的克隆命令，网页下载的源码 ZIP 可能只包含指针文件。
 
